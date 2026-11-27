@@ -23,6 +23,63 @@ def load_definitions(filename, names, namespace):
     exec(compile(ast.Module(body=body, type_ignores=[]), str(path), "exec"), namespace)
 
 
+class GazeboObsReaderRangeTests(unittest.TestCase):
+    def setUp(self):
+        namespace = {
+            "np": np, "ModelStates": object,
+            "rospy": SimpleNamespace(Subscriber=lambda *args: None),
+        }
+        load_definitions("detectmove.py", {"Config", "GazeboObsReader"}, namespace)
+        self.config = namespace["Config"]()
+        self.config.trajectory_times = (0.0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4)
+        self.reader = namespace["GazeboObsReader"](self.config)
+
+    @staticmethod
+    def message(positions, velocities=None, names=None):
+        if velocities is None:
+            velocities = [(0.0, 0.0)] * len(positions)
+        return SimpleNamespace(
+            name=names if names is not None else [
+                "obstacle_{}".format(i) for i in range(len(positions))],
+            pose=[SimpleNamespace(position=SimpleNamespace(x=x, y=y))
+                  for x, y in positions],
+            twist=[SimpleNamespace(linear=SimpleNamespace(x=vx, y=vy))
+                   for vx, vy in velocities],
+        )
+
+    def test_boundary_is_kept_and_farther_obstacles_are_removed_around_robot(self):
+        self.config.x, self.config.y = 10.0, -7.0
+        offsets = [(4.99, 0.0), (5.0, 0.0), (-5.0, 0.0), (0.0, 5.0),
+                   (0.0, -5.0), (3.0, 4.0), (3.0, 4.0001), (4.0, 4.0),
+                   (5.0001, 0.0), (0.0, -5.0001), (0.0, 0.0)]
+        positions = [(self.config.x + dx, self.config.y + dy) for dx, dy in offsets]
+        names = ["obstacle_{}".format(i) for i in range(len(offsets) - 1)] + ["limo"]
+        self.reader.callback(self.message(positions, names=names))
+        np.testing.assert_array_equal(self.reader.obs_info[:, :2], positions[:6])
+        np.testing.assert_array_equal(self.reader.obs_info[:, 5], np.arange(6))
+        self.assertEqual(self.reader.moving_future.shape, (6, 7, 2))
+
+    def test_filter_follows_robot_position_and_predictions_follow_retained_obstacle(self):
+        message = self.message([(6.0, 0.0), (2.0, 0.0)],
+                               [(-0.5, 0.2), (0.5, -0.1)])
+        self.reader.callback(message)
+        np.testing.assert_array_equal(self.reader.obs_info[:, :2], [[2.0, 0.0]])
+
+        self.config.x = 10.0
+        self.reader.callback(message)
+        np.testing.assert_array_equal(self.reader.obs_info[:, :2], [[6.0, 0.0]])
+        times = np.asarray(self.config.trajectory_times)
+        np.testing.assert_allclose(self.reader.moving_future[0, :, 0], 6.0 - 0.5 * times)
+        np.testing.assert_allclose(self.reader.moving_future[0, :, 1], 0.2 * times)
+
+    def test_filtering_all_obstacles_clears_previous_predictions(self):
+        self.reader.callback(self.message([(2.0, 0.0)]))
+        self.assertEqual(self.reader.moving_future.shape[0], 1)
+        self.reader.callback(self.message([(5.0001, 0.0), (20.0, 0.0)]))
+        self.assertEqual(self.reader.obs_info.shape, (0, 6))
+        self.assertEqual(self.reader.moving_future.shape, (0, 1, 2))
+
+
 class ObstaclePredictionTests(unittest.TestCase):
     def setUp(self):
         self.namespace = {

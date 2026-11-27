@@ -592,7 +592,8 @@ def calc_final_input(x, u, vs, ws, config, ob,readob,step=None, log_writer=None)
 
             if np.isinf(ob_cost):
                 continue
-            ob_movecost = calc_obstacle_ttc(traj, readob.moving_future, config)
+            _, moving_future = readob.get_snapshot()
+            ob_movecost = calc_obstacle_ttc(traj, moving_future, config)
 
             if ob_movecost<=config.movetimemin:
                 continue

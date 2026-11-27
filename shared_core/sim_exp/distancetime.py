@@ -19,6 +19,15 @@ from sensor_msgs.msg import JoyFeedbackArray,JoyFeedback
 import time,csv
 from geometry_msgs.msg import Twist, Point
 
+# ======================================================================
+# 输出目录设定 — 只需修改 OUTPUT_DIR 即可更改所有保存路径
+# ======================================================================
+OUTPUT_DIR     = "/home/pc/result2"               # 总输出目录
+DATA_XLSX_PATH = os.path.join(OUTPUT_DIR, "data.xlsx")  # Excel 数据文件
+COOD_DIR       = os.path.join(OUTPUT_DIR, "cood")       # 坐标 JSON 目录
+ROSBAG_DIR     = os.path.join(OUTPUT_DIR, "rosbag")     # rosbag 录制目录
+# ======================================================================
+
 
 markers = Marker()
 def goal_sphere(config):
@@ -113,7 +122,7 @@ def play_celebration_sound():
     threading.Thread(target=_play, daemon=True).start()
 
 def save(time,distance,count_time,n,m,chizu):# n is direct switch,m is para
-    file_name = "/home/pc/result/data.xlsx"
+    file_name = DATA_XLSX_PATH
 
     # 检查文件是否存在
     if os.path.exists(file_name):
@@ -376,7 +385,7 @@ import pandas as pd
 
 def read_last_value_from_column():
     # 读取Excel文件
-    workbook = load_workbook("/home/pc/result/data.xlsx") # 替换为你的Excel文件名
+    workbook = load_workbook(DATA_XLSX_PATH) # 替换为你的Excel文件名
     sheet = workbook['Sheet1']  # 替换为你的工作表名
     row=1
     for cell in sheet['P']:
@@ -395,7 +404,7 @@ def read_last_value_from_column():
         return 1
     return valid_values+1
 
-def get_next_rosbag_number(excel_path="/home/pc/result/data.xlsx"):
+def get_next_rosbag_number(excel_path=DATA_XLSX_PATH):
     """Choose the next Excel ID; existing bag files do not change the ID."""
     last_num = 0
     if os.path.exists(excel_path):
@@ -415,7 +424,7 @@ def get_next_rosbag_number(excel_path="/home/pc/result/data.xlsx"):
 def start_rosbag():
     """Start the standard rosbag command and return without a readiness wait."""
     global rosbag_process
-    rosbag_dir = os.path.expanduser("~/rosbag")
+    rosbag_dir = ROSBAG_DIR
     os.makedirs(rosbag_dir, exist_ok=True)
     count = get_next_rosbag_number()
     output_file = os.path.join(rosbag_dir, f"rosbag{count}")
@@ -450,7 +459,7 @@ def atGoal(config):
 def save_robot_coordinates(count, coordinates, directory=None):
     """Save an ordered JSON list of x/y points, matching src/dwa.py's format."""
     if directory is None:
-        directory = os.path.expanduser("~/cood")
+        directory = COOD_DIR
     os.makedirs(directory, exist_ok=True)
     output_file = os.path.join(directory, f"test{count}.txt")
     with open(output_file, "w") as stream:
@@ -458,30 +467,39 @@ def save_robot_coordinates(count, coordinates, directory=None):
     return output_file
 
 
-def save_result(a, b, c, file_path="/home/pc/result/data.xlsx",
-                start_time=None, distance=None, coordinates=None):
-    """Save ID/collision time/method in A/B/F, duration/distance in C/D."""
+def save_result(a, b, c, file_path=DATA_XLSX_PATH,
+                start_time=None, distance=None, coordinates=None, seed=None):
+    """Save ID/collision time/method in A/B/F, duration/distance in C/D, seed in E."""
     elapsed_time = round(get_time(start_time), 2) if start_time is not None else None
     distance = round(distance, 2) if distance is not None else None
     if coordinates is not None:
         save_robot_coordinates(a, coordinates)
     if b<0:
         b=0
+
+    # 自动从 ROS 参数获取 seed（由 experiment_gui 传入）
+    if seed is None:
+        try:
+            seed = rospy.get_param("~experiment_seed", None)
+        except Exception:
+            seed = None
+
     os.makedirs(os.path.dirname(os.path.abspath(file_path)), exist_ok=True)
 
     if not os.path.exists(file_path):
         wb = Workbook()
         ws = wb.active
         ws.append(["bag_id", "collision_time_s", "elapsed_time_s",
-                   "distance_m", None, "method"])
+                   "distance_m", "seed", "method"])
     else:
         wb = load_workbook(file_path)
         ws = wb.active
         ws.cell(row=1, column=3, value="elapsed_time_s")
         ws.cell(row=1, column=4, value="distance_m")
+        ws.cell(row=1, column=5, value="seed")
 
     try:
-        ws.append([a, b, elapsed_time, distance, None, c])
+        ws.append([a, b, elapsed_time, distance, seed, c])
         wb.save(file_path)
     finally:
         wb.close()
@@ -493,14 +511,14 @@ def delete_rosbag(count):
     删除对应编号的 rosbag 文件，例如：
     count = 3
     删除：
-        ~/rosbag/rosbag3.bag
-        ~/rosbag/rosbag3.bag.active（如果存在）
+        ~/result/rosbag/rosbag3.bag
+        ~/result/rosbag/rosbag3.bag.active（如果存在）
     """
 
     stop_rosbag()
     if count is None:
         return
-    rosbag_dir = os.path.expanduser("~/rosbag")
+    rosbag_dir = ROSBAG_DIR
 
     bag_file = os.path.join(rosbag_dir, f"rosbag{count}.bag")
     active_file = bag_file + ".active"

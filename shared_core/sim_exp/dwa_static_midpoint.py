@@ -113,11 +113,11 @@ class Config():
         self.max_accel = 2.5  # [m/ss]
         self.max_dyawrate = 3.2  # [rad/ss]
         ##################################################33
-        self.v_reso = 0.2  # [m/s]
+        self.v_reso = 0.1  # [m/s]
         # self.yawrate_reso = 0.1  # [rad/s]
         self.yawrate_reso = 0.05  # [rad/s]
         #######################################################
-        self.dt = 0.6  # [s]
+        self.dt = 0.4  # [s]
         self.dtsys = 0.1  # [s]
         self.predict_time_static = 2.4  # [s]
         # Fixed sampling intervals are prepared only once per configuration.
@@ -132,8 +132,7 @@ class Config():
                 self.trajectory_times, self.trajectory_times[1:]
             )
         )
-        self.predict_time = 4.0  # [s]
-        self.movetimemin = 4.0
+        self.predict_time = 2.4  # [s]
         self.goal_radius=0.4
         #########################################
         # self.speed_cost_gain = 1.5 
@@ -145,9 +144,8 @@ class Config():
         #     self.obs_cost_gain = 1.0 #lower z= fearless
 
         self.to_human_cost_gain = 1.0 #lower = detour
-        self.speed_cost_gain = 1.0 #lower = faster
+        self.speed_cost_gain = 1.5 #lower = faster
         self.obs_cost_gain = 1.0 #lower z= fearless
-        self.move_obs_gain = 1.0
         # if args.param == 3:
         #     self.to_human_cost_gain = 2.0 #lower = detour
         #     self.speed_cost_gain = 1.0 #lower = faster

@@ -48,6 +48,9 @@ class ExperimentClient:
         self.state_sub = rospy.Subscriber(self.namespace + "/state", String,
                                           self._state_callback, queue_size=1)
         self.odom_sub = rospy.Subscriber("/odom", Odometry, self._odom_callback, queue_size=1)
+        # Establish a stop command immediately; _watch keeps repeating it until
+        # the scheduled experiment start time is reached.
+        self.runtime.publish_velocity(self.publisher, Twist())
         rospy.on_shutdown(self.close)
         threading.Thread(target=self._watch, daemon=True).start()
 

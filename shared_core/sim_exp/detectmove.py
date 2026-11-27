@@ -8,35 +8,44 @@ class Config:
         self.dt = 0.1
         self.predict_time = 3.0
         self.obs_radius =0.15
+        self.x = 0.0
+        self.y = 0.0
 
 
 class GazeboObsReader:
     def __init__(self, config):
         self.config = config
+        self.threshold = 5.0  # Maximum obstacle-center distance from the robot [m].
 
-        # 只读取 human 模型
+        # 只读取 obstacle 模型
         self.target_prefix = "obstacle"
 
         self.obs_info = np.zeros((0, 6))  # x, y, vx, vy, radius, id
         self.moving_future = None        # 保存 num_obs × num_steps × 2
+        self.snapshot = (self.obs_info, self.moving_future)
 
         rospy.Subscriber("/dynamic_obstacle_states", ModelStates, self.callback)
 
 
     def filter_models(self, names, poses, twists):
-        """只保留 human 模型并组装obs_info"""
+        """只保留距机器人不超过 threshold 的 obstacle 模型并组装 obs_info。"""
 
         obs_list = []
+        robot_x, robot_y = self.config.x, self.config.y
+        max_distance2 = self.threshold * self.threshold
 
         id_counter = 0
         for i, name in enumerate(names):
 
-            # 只读取包含 human 的模型
+            # 只读取包含 obstacle 的模型
             if self.target_prefix not in name:
                 continue
 
             x = poses[i].position.x
             y = poses[i].position.y
+            dx, dy = x - robot_x, y - robot_y
+            if dx * dx + dy * dy > max_distance2:
+                continue
             # vx = twists[i].linear.x
             # vy = twists[i].linear.y
             vx = round(twists[i].linear.x, 3)
@@ -84,6 +93,10 @@ class GazeboObsReader:
 
         return future
 
+    def get_snapshot(self):
+        """Return obstacle metadata and predictions from the same callback."""
+        return self.snapshot
+
 
     def callback(self, data):
         names = data.name
@@ -91,15 +104,18 @@ class GazeboObsReader:
         twists = data.twist
 
         # 1. 转换为 numpy 的障碍物信息
-        self.obs_info = self.filter_models(names, poses, twists)
+        obs_info = self.filter_models(names, poses, twists)
 
         # 无障碍物则不继续
-        if len(self.obs_info) == 0:
-            self.moving_future = np.zeros((0, 1, 2))
-            return
+        if len(obs_info) == 0:
+            moving_future = np.zeros((0, 1, 2))
+        else:
+            # Predict only the obstacles that survived the distance filter.
+            moving_future = self.predict_future(obs_info)
 
-        # 2. 计算未来轨迹（numpy）
-        self.moving_future = self.predict_future(self.obs_info)
+        # Publish one tuple last so planning never pairs fields from two callbacks.
+        self.snapshot = (obs_info, moving_future)
+        self.obs_info, self.moving_future = self.snapshot
 
         # 输出测试
         # rospy.loginfo_throttle(1.0,

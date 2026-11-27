@@ -110,7 +110,7 @@ class Config():
         self.max_speed = 1.0  # [m/s]
         self.min_speed = -1.0  # [m/s]
         # self.max_yawrate = 1.2  # [rad/s]
-        self.max_yawrate = 1.4  # [rad/s]
+        self.max_yawrate = 1.0  # [rad/s]
         self.max_accel = 2.5  # [m/ss]
         self.max_dyawrate = 3.2  # [rad/ss]
         ##################################################33
@@ -144,14 +144,14 @@ class Config():
         #     self.obs_cost_gain = 1.0 #lower z= fearless
 
         self.to_human_cost_gain = 1.0 #lower = detour
-        self.speed_cost_gain = 2.0 #lower = faster
+        self.speed_cost_gain = 1.5 #lower = faster
         self.obs_cost_gain = 1.0 #lower z= fearless
         # if args.param == 3:
         #     self.to_human_cost_gain = 2.0 #lower = detour
         #     self.speed_cost_gain = 1.0 #lower = faster
         #     self.obs_cost_gain = 1.0 #lower z= fearless
         # #############################
-        self.robot_radius = 0.212  # [m]
+        self.robot_radius = 0.225  # [m]
 
         self.obs_radius =0.15
         self.x = 0.0
@@ -595,14 +595,14 @@ def calc_obstacle_cost(traj, ob, config, readob):
 
         minr = min(minr, np.sqrt(dist2.min()))
 
-    moving_future = readob.moving_future
+    obs_info, moving_future = readob.get_snapshot()
     if moving_future is not None and moving_future.size > 0:
         # Skip t=0 in both predictions and keep the remaining samples aligned.
         num_steps = min(len(traj), moving_future.shape[1])
         if num_steps > 1:
             dx = traj[None, 1:num_steps, 0] - moving_future[:, 1:num_steps, 0]
             dy = traj[None, 1:num_steps, 1] - moving_future[:, 1:num_steps, 1]
-            distances = np.hypot(dx, dy) - readob.obs_info[:, 4:5]
+            distances = np.hypot(dx, dy) - obs_info[:, 4:5]
 
             if np.any(distances <= config.robot_radius):
                 return float("-Inf")

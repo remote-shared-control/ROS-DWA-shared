@@ -53,7 +53,7 @@ from lidar3d import *
 # args = parser.parse_args()
 import csv
 
-RECORDER = False  # Enable rosbag recording.
+RECORDER = True  # Enable rosbag recording.
 RECORDER_CSV = False  # Set to True to enable CSV logging, False to disable
 if RECORDER_CSV:
     log_dir = "/home/frienkie/rosbagpaper"
@@ -119,13 +119,13 @@ class Config():
         self.max_speed = 1.0  # [m/s]
         self.min_speed = -1.0  # [m/s]
         # self.max_yawrate = 1.2  # [rad/s]
-        self.max_yawrate = 1.4 # [rad/s]
+        self.max_yawrate = 1.0 # [rad/s]
         self.max_accel = 2.5  # [m/ss]
         self.max_dyawrate = 3.2  # [rad/ss]
         ##################################################33
         self.v_reso = 0.1  # [m/s]
         # self.yawrate_reso = 0.1  # [rad/s]
-        self.yawrate_reso = 0.05  # [rad/s]
+        self.yawrate_reso = 0.1  # [rad/s]
         #######################################################
         self.dt = 0.4  # [s]
         self.dtsys = 0.1  # [s]
@@ -155,7 +155,7 @@ class Config():
         #     self.obs_cost_gain = 1.0 #lower z= fearless
 
         self.to_human_cost_gain = 1.0 #lower = detour
-        self.speed_cost_gain = 2.0 #lower = faster
+        self.speed_cost_gain = 1.5 #lower = faster
         self.obs_cost_gain = 1.0 #lower z= fearless
         self.move_obs_gain = 1.0
         # if args.param == 3:
@@ -163,7 +163,7 @@ class Config():
         #     self.speed_cost_gain = 1.0 #lower = faster
         #     self.obs_cost_gain = 1.0 #lower z= fearless
         # #############################
-        self.robot_radius = 0.212  # [m]
+        self.robot_radius = 0.225  # [m]
 
         self.cube_half_size=0.15
 
@@ -648,7 +648,7 @@ def calc_final_input(x, u, vs, ws, config, ob,cube,step=None, log_writer=None):
         for w, to_human_cost in yaw_costs:
 
             # Match traj[1:] in the static check: start at the first future sample.
-            ttc_motion = {"check_from": config.trajectory_times[1]}
+            ttc_motion = {"check_from": config.trajectory_times[0]}
             traj = calc_trajectory_midpoint_vw(
                 xinit, v, w, config, linear_plan, ttc_motion
             )

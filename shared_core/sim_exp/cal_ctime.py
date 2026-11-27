@@ -15,7 +15,7 @@ class Config:
 class CubeReader:
     def __init__(self, config):
 
-        self.robot_radius_cal = 0.21
+        self.robot_radius_cal = 0.225
         self.robot_radius_transition = config.robot_radius  # Midpoint TTC transition only.
         self.config = config
         self.threshold=5.0

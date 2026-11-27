@@ -463,14 +463,14 @@ def calc_obstacle_cost(traj, ob, config, readob):
 
         minr = min(minr, np.sqrt(dist2.min()))
 
-    moving_future = readob.moving_future
+    obs_info, moving_future = readob.get_snapshot()
     if moving_future is not None and moving_future.size > 0:
         # Skip t=0 in both predictions and keep the remaining samples aligned.
         num_steps = min(len(traj), moving_future.shape[1])
         if num_steps > 1:
             dx = traj[None, 1:num_steps, 0] - moving_future[:, 1:num_steps, 0]
             dy = traj[None, 1:num_steps, 1] - moving_future[:, 1:num_steps, 1]
-            distances = np.hypot(dx, dy) - readob.obs_info[:, 4:5]
+            distances = np.hypot(dx, dy) - obs_info[:, 4:5]
 
             if np.any(distances <= config.robot_radius):
                 return float("-Inf")
