@@ -638,6 +638,16 @@ def calc_final_input(x, u, vs, ws, config, ob,cube,step=None, log_writer=None):
     max_u[0] = 0.0 #no way can be chosen
     max_u[1] = config.human.angular.z
     obstacles = prepare_obstacles(cube)
+    check_from = config.trajectory_times[0]
+    if (check_from == 0.0 and config.movetimemin >= 0.0
+            and hasattr(obstacles, "has_initial_overlap")
+            and obstacles.has_initial_overlap(xinit[0], xinit[1], False)
+            and obstacles.has_initial_overlap(xinit[0], xinit[1], True)):
+        robot_trajectory.set_trajectory(None)
+        human_trajectory.update(
+            xinit, config.human.linear.x, config.human.angular.z, config
+        )
+        return max_u
     yaw_costs = [
         (w, (1-calc_to_human_cost(w, config)) * config.to_human_cost_gain)
         for w in ws
@@ -648,7 +658,7 @@ def calc_final_input(x, u, vs, ws, config, ob,cube,step=None, log_writer=None):
         for w, to_human_cost in yaw_costs:
 
             # Match traj[1:] in the static check: start at the first future sample.
-            ttc_motion = {"check_from": config.trajectory_times[0]}
+            ttc_motion = {"check_from": check_from}
             traj = calc_trajectory_midpoint_vw(
                 xinit, v, w, config, linear_plan, ttc_motion
             )

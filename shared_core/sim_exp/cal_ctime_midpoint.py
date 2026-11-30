@@ -54,11 +54,38 @@ class _Rectangle:
 
 
 class _PreparedObstacles:
-    __slots__ = ("obstacles", "transition_padding")
+    __slots__ = ("obstacles", "transition_padding", "_initial_cache")
 
     def __init__(self, obstacles, transition_padding=0.0):
         self.obstacles = tuple(obstacles)
         self.transition_padding = float(transition_padding)
+        self._initial_cache = None
+
+    def has_initial_overlap(self, x, y, has_transition=False):
+        """Return whether (x, y) already touches an obstacle at t=0, caching per pose."""
+        if not self.obstacles:
+            return False
+        ix, iy = float(x), float(y)
+        cache = self._initial_cache
+        if cache is None or cache[0] != ix or cache[1] != iy:
+            hit_constant = any(
+                _clip_rectangle(obstacle, ix, iy, 0.0, 0.0, 0.0, padding=0.0)
+                is not None
+                for obstacle in self.obstacles
+            )
+            if self.transition_padding == 0.0:
+                hit_transition = hit_constant
+            else:
+                hit_transition = any(
+                    _clip_rectangle(
+                        obstacle, ix, iy, 0.0, 0.0, 0.0,
+                        padding=self.transition_padding,
+                    ) is not None
+                    for obstacle in self.obstacles
+                )
+            cache = (ix, iy, hit_constant, hit_transition)
+            self._initial_cache = cache
+        return cache[3] if has_transition else cache[2]
 
 
 def prepare_obstacles(cube):
@@ -324,12 +351,9 @@ def cal_time(cube, transition, v, w, T):
     if check_from > T:
         return no_collision
     transition_padding = prepared.transition_padding if t_constant > 0.0 else 0.0
-    if check_from == 0.0:
-        initial_x, initial_y = float(states[0][0]), float(states[0][1])
-        for obstacle in obstacles:
-            if _clip_rectangle(obstacle, initial_x, initial_y, 0.0, 0.0, 0.0,
-                               padding=transition_padding) is not None:
-                return 0.0
+    if check_from == 0.0 and prepared.has_initial_overlap(
+            states[0][0], states[0][1], t_constant > 0.0):
+        return 0.0
 
     for i in range(len(times) - 1):
         start, end = float(times[i]), float(times[i + 1])
